@@ -52,11 +52,15 @@ jobs:
           CENTRAL = "3SVerse_Downloads"
           CENTRAL_TAG = "latest"
 
-          # EXACT allowlist — the one official build of each tool.
+          # EXACT allowlist — the one official build of each tool. Switched
+          # to the PySide6/Qt build (2026-11-22): each source repo now
+          # releases both a Tkinter EXE and a "_Qt" EXE side by side: this
+          # list picks the Qt one so it becomes the one the public/download
+          # link serves.
           ALLOWED = {
-              "VidaPay_Rebate_Filing": ["VidaPay_Rebate_Filing.exe"],
-              "VidaPay_Incentive_Extractor": ["VidaPay_Incentive_Extractor.exe"],
-              "VidaPay_Device_Ordering": ["VidaPay_Device_Ordering.exe"],
+              "VidaPay_Rebate_Filing": ["VidaPay_Rebate_Filing_Qt.exe"],
+              "VidaPay_Incentive_Extractor": ["VidaPay_Incentive_Extractor_Qt.exe"],
+              "VidaPay_Device_Ordering": ["VidaPay_Device_Ordering_Qt.exe"],
           }
 
           os.makedirs("pkg_changed", exist_ok=True)
