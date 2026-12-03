@@ -52,15 +52,19 @@ jobs:
           CENTRAL = "3SVerse_Downloads"
           CENTRAL_TAG = "latest"
 
-          # EXACT allowlist — the one official build of each tool. Switched
-          # to the PySide6/Qt build (2026-11-22): each source repo now
-          # releases both a Tkinter EXE and a "_Qt" EXE side by side: this
-          # list picks the Qt one so it becomes the one the public/download
-          # link serves.
+          # EXACT allowlist — the one official build of each tool. Since
+          # 2026-12-03 the builds are named without the old "_Qt" suffix.
           ALLOWED = {
-              "VidaPay_Rebate_Filing": ["VidaPay_Rebate_Filing_Qt.exe"],
-              "VidaPay_Incentive_Extractor": ["VidaPay_Incentive_Extractor_Qt.exe"],
-              "VidaPay_Device_Ordering": ["VidaPay_Device_Ordering_Qt.exe"],
+              "VidaPay_Rebate_Filing": ["VidaPay_Rebate_Filing.exe"],
+              "VidaPay_Incentive_Extractor": ["VidaPay_Incentive_Extractor.exe"],
+              "VidaPay_Device_Ordering": ["VidaPay_Device_Ordering.exe"],
+          }
+          # A copy also stays under the previous name: installed *_Qt.exe
+          # builds look for that name when they check for updates.
+          LEGACY_ALIASES = {
+              "VidaPay_Rebate_Filing.exe": "VidaPay_Rebate_Filing_Qt.exe",
+              "VidaPay_Incentive_Extractor.exe": "VidaPay_Incentive_Extractor_Qt.exe",
+              "VidaPay_Device_Ordering.exe": "VidaPay_Device_Ordering_Qt.exe",
           }
 
           os.makedirs("pkg_changed", exist_ok=True)
@@ -94,21 +98,27 @@ jobs:
               print(f"{repo}: {rel.get('tag_name')}")
               by_name = {a["name"]: a for a in rel.get("assets", [])}
               for name in wanted:
-                  a = by_name.get(name)
+                  legacy = LEGACY_ALIASES.get(name)
+                  # an upstream release built before the rename still
+                  # carries only the legacy name: serve it under both
+                  a = by_name.get(name) or (by_name.get(legacy) if legacy else None)
                   if not a:
                       print(f"  WAITING: {name} not published upstream yet")
                       continue
-                  upstream_names.add(name)
                   digest = a.get("digest") or ""
-                  if name in central_assets and digest \
-                          and central_assets[name][0] == digest:
-                      print(f"  unchanged: {name}")
-                      continue
-                  print(f"  downloading: {name} ({a['size']//1048576} MB)")
-                  blob = api(a["url"], raw=True)
-                  with open(os.path.join("pkg_changed", name), "wb") as f:
-                      f.write(blob)
-                  changed.append(name)
+                  blob = None
+                  for out in [name] + ([legacy] if legacy else []):
+                      upstream_names.add(out)
+                      if out in central_assets and digest \
+                              and central_assets[out][0] == digest:
+                          print(f"  unchanged: {out}")
+                          continue
+                      if blob is None:
+                          print(f"  downloading: {a['name']} ({a['size']//1048576} MB)")
+                          blob = api(a["url"], raw=True)
+                      with open(os.path.join("pkg_changed", out), "wb") as f:
+                          f.write(blob)
+                      changed.append(out)
 
           # remove central assets that are no longer part of the allowlist
           # (or disappeared upstream) — retires the old TRIAL/FULL names
