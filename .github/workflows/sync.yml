@@ -18,16 +18,17 @@ name: Sync latest EXEs
 #     everything else (paid variants, READMEs, old TRIAL/FULL names) is
 #     ignored AND removed from the central release automatically.
 #
-# Only assets whose digest changed are re-uploaded. Runs every 4 hours
-# and on demand (workflow_dispatch). 3S-verse-POS is intentionally NOT
+# Only assets whose digest changed are re-uploaded. Runs every 15 minutes
+# (installed apps poll this release and offer "Update & Restart", so a
+# pushed build should reach them quickly) and on demand (workflow_dispatch). 3S-verse-POS is intentionally NOT
 # synced (internal store tool).
 #
 # Required secret: SYNC_TOKEN - a GitHub PAT with contents:read on the
-# three source repos and contents:write on this repo.
+# source repos and contents:write on this repo.
 
 on:
   schedule:
-    - cron: "0 */4 * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -58,6 +59,7 @@ jobs:
               "VidaPay_Rebate_Filing": ["VidaPay_Rebate_Filing.exe"],
               "VidaPay_Incentive_Extractor": ["VidaPay_Incentive_Extractor.exe"],
               "VidaPay_Device_Ordering": ["VidaPay_Device_Ordering.exe"],
+              "VidaPay_Transfer_Bot": ["VidaPay_Transfer_Bot.exe"],
           }
           # A copy also stays under the previous name: installed *_Qt.exe
           # builds look for that name when they check for updates.
@@ -93,8 +95,18 @@ jobs:
           changed = []
           upstream_names = set()
           for repo, wanted in ALLOWED.items():
-              rel = api(f"https://api.github.com/repos/{OWNER}/{repo}"
-                        f"/releases/latest")
+              try:
+                  rel = api(f"https://api.github.com/repos/{OWNER}/{repo}"
+                            f"/releases/latest")
+              except Exception as e:
+                  # unreachable source (no release yet / token lacks access):
+                  # skip it and KEEP its current central assets
+                  print(f"{repo}: SKIPPED ({e})")
+                  for name in wanted:
+                      upstream_names.add(name)
+                      if LEGACY_ALIASES.get(name):
+                          upstream_names.add(LEGACY_ALIASES[name])
+                  continue
               print(f"{repo}: {rel.get('tag_name')}")
               by_name = {a["name"]: a for a in rel.get("assets", [])}
               for name in wanted:
@@ -161,6 +173,7 @@ jobs:
             - VidaPay Incentive Extractor
             - VidaPay Device Ordering
             - VidaPay Rebate Filing
+            - VidaPay Transfer Bot
 
             These files are referenced by the download buttons on
             https://3sverse.com — one URL always serves the newest build,
